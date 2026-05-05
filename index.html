@@ -469,6 +469,11 @@ function saveState() {
 let state = loadState();
 if (!state.selectedMonth) state.selectedMonth = new Date(TODAY);
 state.selectedMonth = new Date(state.selectedMonth);
+if (!state.simUsed) state.simUsed = {};
+// Purge any simUsed entries for months that are no longer in the future
+for (const key of Object.keys(state.simUsed)) {
+  if (parseInt(key) <= mk(TODAY)) delete state.simUsed[key];
+}
 let leaveType = 'earned';
 let settingMode = null;
 
@@ -669,7 +674,16 @@ function showConfirm(title, msg, onConfirm) {
   };
 }
 
-function renderAll() { renderBalance(); renderStrip(); renderLog(); }
+function purgeStaleSimUsed() {
+  if (!state.simUsed) { state.simUsed = {}; return; }
+  for (const key of Object.keys(state.simUsed)) {
+    if (parseInt(key) <= mk(TODAY)) {
+      delete state.simUsed[key];
+    }
+  }
+}
+
+function renderAll() { purgeStaleSimUsed(); renderBalance(); renderStrip(); renderLog(); }
 
 // FAB
 document.getElementById('fabBtn').onclick = () => {
