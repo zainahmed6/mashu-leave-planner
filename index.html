@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="theme-color" content="#ffffff"/>
+<title>Mashu's Leave Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-mid: #9FE1CB;
+    --green-dark: #0F6E56;
+    --green-deep: #085041;
+    --red-light: #FAECE7;
+    --red-text: #993C1D;
+    --gray-light: #F5F5F3;
+    --gray-mid: #E8E8E4;
+    --gray-text: #888780;
+    --text: #1a1a18;
+    --text-muted: #6b6b68;
+    --text-hint: #a0a09c;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.14);
+    --bg: #f7f7f5;
+    --card: #ffffff;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --font: 'DM Sans', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    max-width: 430px;
+    margin: 0 auto;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px 12px;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .app-name { font-size: 17px; font-weight: 500; color: var(--text); letter-spacing: -0.3px; }
+  .app-name span { color: var(--green); }
+  .menu-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--card);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 4px;
+  }
+  .menu-dot { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--text); }
+
+  /* ── SCROLL AREA ── */
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 16px 100px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scroll-area::-webkit-scrollbar { display: none; }
+
+  /* ── BALANCE CARD ── */
+  .balance-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 12px;
+  }
+  .bal-month { font-size: 12px; color: var(--text-muted); font-weight: 400; margin-bottom: 4px; }
+  .bal-row { display: flex; align-items: baseline; gap: 6px; }
+  .bal-num {
+    font-size: 56px;
+    font-weight: 300;
+    color: var(--text);
+    line-height: 1;
+    letter-spacing: -2px;
+    font-family: var(--font);
+  }
+  .bal-unit { font-size: 16px; color: var(--text-muted); font-weight: 400; }
+  .future-badge {
+    display: none;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--green-dark);
+    background: var(--green-light);
+    padding: 5px 10px;
+    border-radius: 20px;
+    width: fit-content;
+    font-weight: 500;
+  }
+  .bal-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .bal-stat { }
+  .bal-stat + .bal-stat { border-left: 1px solid var(--border); padding-left: 14px; }
+  .stat-label { font-size: 10px; color: var(--text-hint); text-transform: uppercase; letter-spacing: 0.06em; }
+  .stat-val { font-size: 18px; font-weight: 400; color: var(--text); margin-top: 3px; font-family: var(--mono); }
+  .sim-input {
+    font-size: 18px; font-weight: 400; color: var(--green-dark);
+    font-family: var(--mono);
+    width: 56px; border: none;
+    border-bottom: 2px solid var(--green);
+    background: transparent; outline: none; padding: 0 0 1px;
+  }
+  .sim-hint { font-size: 10px; color: var(--green); margin-top: 2px; }
+
+  /* ── MONTH STRIP ── */
+  .strip-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 0;
+    margin-bottom: 12px;
+  }
+  .strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 0 14px;
+    scrollbar-width: none;
+    align-items: center;
+  }
+  .strip::-webkit-scrollbar { display: none; }
+  .m-pill {
+    flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 9px 13px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    background: transparent;
+    transition: background 0.12s, border-color 0.12s;
+    min-width: 58px;
+  }
+  .m-pill:active { transform: scale(0.96); }
+  .m-pill.active { background: var(--green); border-color: var(--green); }
+  .m-pill.active .p-name { color: #fff; }
+  .m-pill.active .p-bal { color: var(--green-mid); }
+  .p-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .p-bal { font-size: 10px; color: var(--text-hint); font-family: var(--mono); }
+  .y-pill {
+    flex-shrink: 0;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: var(--gray-light);
+    border: 1px solid var(--border);
+  }
+  .y-pill span { font-size: 10px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.04em; }
+
+  /* ── LOG ── */
+  .log-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .log-head {
+    padding: 14px 18px 11px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .log-head-title { font-size: 12px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em; }
+  .log-entry {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-date { font-size: 11px; color: var(--text-hint); margin-bottom: 2px; }
+  .log-desc { font-size: 14px; color: var(--text); }
+  .log-note { font-size: 11px; color: var(--text-hint); margin-top: 1px; }
+  .log-right { text-align: right; }
+  .log-chg { font-size: 14px; font-weight: 500; font-family: var(--mono); }
+  .log-chg.used { color: var(--red-text); }
+  .log-chg.sick { color: var(--text-hint); }
+  .log-chg.accrual { color: var(--green-dark); }
+  .log-bal { font-size: 11px; color: var(--text-hint); margin-top: 2px; font-family: var(--mono); }
+  .log-empty { padding: 24px 18px; font-size: 14px; color: var(--text-hint); text-align: center; }
+
+  /* ── FAB ── */
+  .fab-wrap {
+    position: fixed;
+    bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px;
+    padding: 16px 20px 28px;
+    display: flex; justify-content: flex-end;
+    pointer-events: none;
+    background: linear-gradient(to top, var(--bg) 50%, transparent);
+  }
+  .fab {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--green);
+    border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: all;
+    transition: transform 0.12s;
+  }
+  .fab:active { transform: scale(0.94); }
+  .fab svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+
+  /* ── OVERLAYS ── */
+  .overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0,0,0,0.4);
+    align-items: flex-end; justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: var(--card);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px 36px;
+    width: 100%; max-width: 430px;
+    animation: slideUp 0.22s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(30px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+  .handle { width: 36px; height: 4px; background: var(--gray-mid); border-radius: 2px; margin: 0 auto 18px; }
+  .sheet-title { font-size: 17px; font-weight: 500; margin-bottom: 18px; letter-spacing: -0.2px; }
+  .type-row { display: flex; gap: 8px; margin-bottom: 18px; }
+  .t-btn {
+    flex: 1; padding: 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    font-size: 14px; font-weight: 500; font-family: var(--font);
+    cursor: pointer; background: transparent; color: var(--text);
+    transition: background 0.1s;
+  }
+  .t-btn.sel { background: var(--green); border-color: var(--green); color: #fff; }
+  .f-label { font-size: 12px; color: var(--text-muted); margin-bottom: 7px; }
+  .f-row { margin-bottom: 16px; }
+  .f-row input {
+    width: 100%; padding: 11px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    font-size: 15px; font-family: var(--font);
+    background: var(--gray-light); color: var(--text); outline: none;
+  }
+  .f-row input:focus { border-color: var(--green); background: #fff; }
+  .info-box {
+    font-size: 12px; color: var(--text-muted);
+    padding: 10px 13px; background: var(--gray-light);
+    border-radius: var(--radius-sm); margin-bottom: 16px;
+    display: none;
+  }
+  .save-btn {
+    width: 100%; padding: 14px;
+    border-radius: var(--radius-sm);
+    background: var(--green); border: none;
+    color: #fff; font-size: 15px; font-weight: 500; font-family: var(--font);
+    cursor: pointer; transition: opacity 0.1s;
+  }
+  .save-btn:active { opacity: 0.85; }
+  .menu-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .menu-item:last-child { border-bottom: none; }
+  .m-icon {
+    width: 40px; height: 40px;
+    border-radius: var(--radius-sm);
+    background: var(--gray-light);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .m-icon svg { width: 18px; height: 18px; stroke: var(--text); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .m-title { font-size: 15px; font-weight: 500; }
+  .m-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .back-row {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 16px; cursor: pointer;
+  }
+  .back-row svg { width: 16px; height: 16px; stroke: var(--text-muted); fill: none; stroke-width: 2; stroke-linecap: round; }
+  .back-row span { font-size: 13px; color: var(--text-muted); }
+
+  /* ── DELETE swipe hint ── */
+  .del-btn {
+    background: none; border: none; cursor: pointer;
+    padding: 4px 6px; border-radius: 6px;
+    color: var(--text-hint); font-size: 18px; line-height: 1;
+    flex-shrink: 0; margin-left: 8px;
+  }
+  .del-btn:active { color: var(--red-text); background: var(--red-light); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="app-name">Mashu's <span>Leave</span> Planner</div>
+  <button class="menu-btn" id="menuBtn">
+    <div class="menu-dot"></div>
+    <div class="menu-dot"></div>
+    <div class="menu-dot"></div>
+  </button>
+</div>
+
+<div class="scroll-area">
+
+  <div class="balance-card">
+    <div class="bal-month" id="balMonth">May 2026</div>
+    <div class="bal-row">
+      <div class="bal-num" id="balNum">—</div>
+      <div class="bal-unit">days</div>
+    </div>
+    <div class="future-badge" id="futureBadge">Projected · assumes no leave taken</div>
+    <div class="bal-stats">
+      <div class="bal-stat">
+        <div class="stat-label">Accrued</div>
+        <div class="stat-val" id="statAccrued">—</div>
+      </div>
+      <div class="bal-stat">
+        <div class="stat-label">Used</div>
+        <div class="stat-val" id="statUsedWrap">—</div>
+        <div class="sim-hint" id="simHint" style="display:none;">tap to simulate</div>
+      </div>
+      <div class="bal-stat">
+        <div class="stat-label">Sick</div>
+        <div class="stat-val" id="statSick">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="strip-wrap">
+    <div class="strip" id="strip"></div>
+  </div>
+
+  <div class="log-card">
+    <div class="log-head">
+      <div class="log-head-title">Leave log</div>
+    </div>
+    <div id="logEntries"></div>
+  </div>
+
+</div>
+
+<div class="fab-wrap">
+  <button class="fab" id="fabBtn">
+    <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
+</div>
+
+<!-- Leave Sheet -->
+<div class="overlay" id="leaveOverlay">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-title">Record leave</div>
+    <div class="type-row">
+      <button class="t-btn sel" id="btnE" onclick="selType('earned')">Earned</button>
+      <button class="t-btn" id="btnS" onclick="selType('sick')">Sick</button>
+    </div>
+    <div class="f-row"><div class="f-label">Date</div><input type="date" id="leaveDate"/></div>
+    <div class="f-row"><div class="f-label">Number of days</div><input type="number" id="leaveDays" min="0.5" step="0.5" value="1"/></div>
+    <div class="f-row"><div class="f-label">Note (optional)</div><input type="text" id="leaveNote" placeholder="e.g. family trip"/></div>
+    <div class="info-box" id="sickBox">Sick leave is tracked separately and does not reduce your earned balance.</div>
+    <button class="save-btn" onclick="submitLeave()">Save</button>
+  </div>
+</div>
+
+<!-- Menu Sheet -->
+<div class="overlay" id="menuOverlay">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div id="menuMain">
+      <div class="sheet-title">Settings</div>
+      <div class="menu-item" onclick="openSetting('balance')">
+        <div class="m-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 8 12 12 14 14"/></svg></div>
+        <div>
+          <div class="m-title">Set current balance</div>
+          <div class="m-sub" id="balSubLabel">Override your earned balance as of today</div>
+        </div>
+      </div>
+      <div class="menu-item" onclick="openSetting('accrual')">
+        <div class="m-icon"><svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></div>
+        <div>
+          <div class="m-title">Set accrual rate</div>
+          <div class="m-sub" id="accrualSubLabel">Currently 1.17 days / month</div>
+        </div>
+      </div>
+      <div class="menu-item" onclick="openSetting('startdate')">
+        <div class="m-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+        <div>
+          <div class="m-title">Start date</div>
+          <div class="m-sub" id="startSubLabel">28 Sep 2025</div>
+        </div>
+      </div>
+    </div>
+    <div id="menuSetting" style="display:none;">
+      <div class="back-row" onclick="showMenuMain()">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>Back</span>
+      </div>
+      <div class="sheet-title" id="settingTitle">Setting</div>
+      <div class="f-row"><div class="f-label" id="settingLabel">Value</div><input id="settingInput"/></div>
+      <div class="info-box" id="settingNote" style="display:block;margin-bottom:16px;"></div>
+      <button class="save-btn" onclick="saveSetting()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const LS = 'mashu_leave_v1';
+const TODAY = new Date(); TODAY.setDate(1); TODAY.setHours(0,0,0,0);
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS);
+    if (raw) {
+      const s = JSON.parse(raw);
+      s.entries = (s.entries||[]).map(e => ({...e, date: new Date(e.date)}));
+      if (s.startDate) s.startDate = new Date(s.startDate);
+      if (s.balanceOverrideMonth) s.balanceOverrideMonth = new Date(s.balanceOverrideMonth);
+      return s;
+    }
+  } catch(e) {}
+  return {
+    startDate: new Date(2025,8,1),
+    accrualRate: 1.17,
+    balanceOverride: null,
+    balanceOverrideMonth: null,
+    entries: [
+      {date:new Date(2025,11,1),type:'earned',days:4,note:''},
+      {date:new Date(2026,0,1),type:'earned',days:1,note:''},
+      {date:new Date(2026,1,1),type:'sick',days:1,note:'Sick leave with husband'},
+      {date:new Date(2026,2,1),type:'earned',days:1,note:''},
+    ],
+    simUsed: {},
+    selectedMonth: new Date(TODAY),
+  };
+}
+
+function saveState() {
+  try { localStorage.setItem(LS, JSON.stringify(state)); } catch(e){}
+}
+
+let state = loadState();
+if (!state.selectedMonth) state.selectedMonth = new Date(TODAY);
+state.selectedMonth = new Date(state.selectedMonth);
+let leaveType = 'earned';
+let settingMode = null;
+
+function mk(d) { return d.getFullYear()*100 + d.getMonth(); }
+function mLabel(d) { return d.toLocaleString('default',{month:'short'}); }
+function mLong(d) { return d.toLocaleString('default',{month:'long',year:'numeric'}); }
+function isFuture(m) { return mk(m) > mk(TODAY); }
+
+function buildMonths() {
+  const months = [];
+  const d = new Date(state.startDate); d.setDate(1);
+  for (let i = 0; i < 36; i++) { months.push(new Date(d)); d.setMonth(d.getMonth()+1); }
+  return months;
+}
+
+function calcAt(targetM) {
+  const months = buildMonths();
+  const tk = mk(targetM);
+  let bal = 0, accrued = 0, used = 0, sick = 0;
+  for (const m of months) {
+    const mkey = mk(m);
+    if (mkey > tk) break;
+    if (state.balanceOverride !== null && state.balanceOverrideMonth && mkey === mk(state.balanceOverrideMonth)) {
+      bal = state.balanceOverride; accrued = state.balanceOverride; used = 0; sick = 0;
+    } else {
+      bal = +((bal + state.accrualRate).toFixed(2));
+      accrued = +((accrued + state.accrualRate).toFixed(2));
+    }
+    for (const e of state.entries) {
+      if (mk(e.date) === mkey) {
+        if (e.type === 'earned') { bal = +((bal - e.days).toFixed(2)); used += e.days; }
+        else sick += e.days;
+      }
+    }
+    if (isFuture(m) && state.simUsed && state.simUsed[mkey]) {
+      bal = +((bal - state.simUsed[mkey]).toFixed(2));
+      used += state.simUsed[mkey];
+    }
+  }
+  return { balance: Math.max(0, +(bal.toFixed(2))), accrued: +(accrued.toFixed(2)), used, sick };
+}
+
+function renderBalance() {
+  const m = state.selectedMonth;
+  const { balance, accrued, used, sick } = calcAt(m);
+  const future = isFuture(m);
+  document.getElementById('balMonth').textContent = mLong(m);
+  document.getElementById('balNum').textContent = balance.toFixed(2);
+  document.getElementById('futureBadge').style.display = future ? 'block' : 'none';
+  document.getElementById('statAccrued').textContent = accrued.toFixed(2);
+  document.getElementById('statSick').textContent = sick;
+  document.getElementById('simHint').style.display = future ? 'block' : 'none';
+
+  const wrap = document.getElementById('statUsedWrap');
+  if (future) {
+    const mkey = mk(m);
+    const cur = (state.simUsed && state.simUsed[mkey]) || 0;
+    wrap.innerHTML = '';
+    const inp = document.createElement('input');
+    inp.className = 'sim-input'; inp.type = 'number';
+    inp.min = '0'; inp.step = '0.5'; inp.value = cur;
+    inp.oninput = () => {
+      if (!state.simUsed) state.simUsed = {};
+      state.simUsed[mkey] = parseFloat(inp.value) || 0;
+      const { balance: nb } = calcAt(m);
+      document.getElementById('balNum').textContent = nb.toFixed(2);
+      renderStrip();
+    };
+    wrap.appendChild(inp);
+  } else {
+    wrap.textContent = used;
+  }
+}
+
+function renderStrip() {
+  const strip = document.getElementById('strip');
+  strip.innerHTML = '';
+  const months = buildMonths();
+  let lastYear = null;
+  months.forEach((m) => {
+    const yr = m.getFullYear();
+    if (lastYear !== null && yr !== lastYear) {
+      const yp = document.createElement('div'); yp.className = 'y-pill';
+      yp.innerHTML = `<span>${yr}</span>`; strip.appendChild(yp);
+    }
+    lastYear = yr;
+    const { balance } = calcAt(m);
+    const pill = document.createElement('div');
+    pill.className = 'month-pill m-pill' + (mk(m) === mk(state.selectedMonth) ? ' active' : '');
+    pill.innerHTML = `<span class="p-name">${mLabel(m)}</span><span class="p-bal">${balance.toFixed(2)}</span>`;
+    pill.onclick = () => { state.selectedMonth = new Date(m); saveState(); renderAll(); };
+    strip.appendChild(pill);
+  });
+  setTimeout(() => {
+    const active = strip.querySelector('.m-pill.active');
+    if (active) active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, 60);
+}
+
+function renderLog() {
+  const container = document.getElementById('logEntries');
+  if (!state.entries.length) {
+    container.innerHTML = '<div class="log-empty">No entries yet. Tap + to record leave.</div>';
+    return;
+  }
+  const sorted = [...state.entries].sort((a,b) => b.date - a.date);
+  const balMap = {};
+  const asc = [...state.entries].sort((a,b) => a.date - b.date);
+  let bal = 0;
+  for (const m of buildMonths()) {
+    if (state.balanceOverride !== null && state.balanceOverrideMonth && mk(m) === mk(state.balanceOverrideMonth)) {
+      bal = state.balanceOverride;
+    } else {
+      bal = +((bal + state.accrualRate).toFixed(2));
+    }
+    for (const e of asc) {
+      if (mk(e.date) === mk(m)) {
+        if (e.type === 'earned') bal = +((bal - e.days).toFixed(2));
+        balMap[e.date.getTime()] = Math.max(0, +(bal.toFixed(2)));
+      }
+    }
+  }
+  container.innerHTML = '';
+  sorted.forEach((e, idx) => {
+    const isE = e.type === 'earned';
+    const chg = isE ? `−${e.days}` : `${e.days}`;
+    const cls = isE ? 'used' : 'sick';
+    const ba = balMap[e.date.getTime()];
+    const div = document.createElement('div'); div.className = 'log-entry';
+    div.innerHTML = `
+      <div style="flex:1">
+        <div class="log-date">${e.date.toLocaleString('default',{month:'short',year:'numeric'})}</div>
+        <div class="log-desc">${isE ? 'Earned leave taken' : 'Sick leave'}${e.note ? ' · <span style="color:var(--text-hint);font-size:13px">'+e.note+'</span>' : ''}</div>
+      </div>
+      <div class="log-right">
+        <div class="log-chg ${cls}">${chg} day${e.days!==1?'s':''}</div>
+        ${ba!==undefined ? `<div class="log-bal">bal ${ba.toFixed(2)}</div>` : ''}
+      </div>
+      <button class="del-btn" title="Delete" onclick="deleteEntry(${state.entries.indexOf(e)})">×</button>`;
+    container.appendChild(div);
+  });
+}
+
+function deleteEntry(idx) {
+  if (idx < 0) return;
+  state.entries.splice(idx, 1);
+  saveState(); renderAll();
+}
+
+function renderAll() { renderBalance(); renderStrip(); renderLog(); }
+
+// FAB
+document.getElementById('fabBtn').onclick = () => {
+  document.getElementById('leaveOverlay').classList.add('open');
+  const d = new Date(); document.getElementById('leaveDate').value = d.toISOString().split('T')[0];
+  document.getElementById('leaveDays').value = '1';
+  document.getElementById('leaveNote').value = '';
+};
+document.getElementById('leaveOverlay').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); };
+document.getElementById('menuOverlay').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); };
+
+function selType(t) {
+  leaveType = t;
+  document.getElementById('btnE').className = 't-btn' + (t==='earned' ? ' sel' : '');
+  document.getElementById('btnS').className = 't-btn' + (t==='sick' ? ' sel' : '');
+  document.getElementById('sickBox').style.display = t==='sick' ? 'block' : 'none';
+}
+
+function submitLeave() {
+  const dv = document.getElementById('leaveDate').value;
+  const days = parseFloat(document.getElementById('leaveDays').value);
+  const note = document.getElementById('leaveNote').value.trim();
+  if (!dv || isNaN(days) || days <= 0) return;
+  const d = new Date(dv + 'T00:00:00'); d.setDate(1);
+  state.entries.push({ date: d, type: leaveType, days, note });
+  document.getElementById('leaveOverlay').classList.remove('open');
+  saveState(); renderAll();
+}
+
+// Menu
+document.getElementById('menuBtn').onclick = () => {
+  showMenuMain();
+  document.getElementById('menuOverlay').classList.add('open');
+  document.getElementById('accrualSubLabel').textContent = `Currently ${state.accrualRate.toFixed(2)} days / month`;
+  const sd = state.startDate;
+  document.getElementById('startSubLabel').textContent = sd.toLocaleString('default',{day:'numeric',month:'short',year:'numeric'});
+};
+
+function showMenuMain() {
+  document.getElementById('menuMain').style.display = 'block';
+  document.getElementById('menuSetting').style.display = 'none';
+}
+
+function openSetting(mode) {
+  settingMode = mode;
+  document.getElementById('menuMain').style.display = 'none';
+  document.getElementById('menuSetting').style.display = 'block';
+  const inp = document.getElementById('settingInput');
+  const note = document.getElementById('settingNote');
+  note.style.display = 'block';
+  if (mode === 'balance') {
+    document.getElementById('settingTitle').textContent = 'Set current balance';
+    document.getElementById('settingLabel').textContent = 'Earned balance as of today (days)';
+    inp.type = 'number'; inp.step = '0.01'; inp.min = '0';
+    inp.value = calcAt(TODAY).balance.toFixed(2);
+    note.textContent = 'Sets your earned leave balance as of today. Future months will accrue from this number.';
+  } else if (mode === 'accrual') {
+    document.getElementById('settingTitle').textContent = 'Set accrual rate';
+    document.getElementById('settingLabel').textContent = 'Days accrued per month';
+    inp.type = 'number'; inp.step = '0.01'; inp.min = '0';
+    inp.value = state.accrualRate.toFixed(2);
+    note.textContent = 'Changes how many days are added each month. Applies going forward — past months are unchanged.';
+  } else if (mode === 'startdate') {
+    document.getElementById('settingTitle').textContent = 'Work start date';
+    document.getElementById('settingLabel').textContent = 'Date you started work';
+    inp.type = 'date'; delete inp.step; delete inp.min;
+    const sd = new Date(state.startDate);
+    inp.value = sd.toISOString().split('T')[0];
+    note.textContent = 'Accrual is calculated from this date. Changing it will recalculate your entire history.';
+  }
+}
+
+function saveSetting() {
+  const inp = document.getElementById('settingInput');
+  if (settingMode === 'balance') {
+    const v = parseFloat(inp.value);
+    if (isNaN(v) || v < 0) return;
+    state.balanceOverride = v;
+    state.balanceOverrideMonth = new Date(TODAY);
+  } else if (settingMode === 'accrual') {
+    const v = parseFloat(inp.value);
+    if (isNaN(v) || v < 0) return;
+    state.accrualRate = v;
+  } else if (settingMode === 'startdate') {
+    const d = new Date(inp.value + 'T00:00:00'); d.setDate(1);
+    if (isNaN(d.getTime())) return;
+    state.startDate = d;
+  }
+  document.getElementById('menuOverlay').classList.remove('open');
+  saveState(); renderAll();
+}
+
+renderAll();
+</script>
+</body>
+</html>
