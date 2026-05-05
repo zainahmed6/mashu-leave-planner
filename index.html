@@ -365,6 +365,19 @@
   </button>
 </div>
 
+<!-- Confirm Dialog -->
+<div class="overlay" id="confirmOverlay">
+  <div class="sheet" style="padding-bottom:28px;">
+    <div class="handle"></div>
+    <div class="sheet-title" id="confirmTitle">Delete this entry?</div>
+    <p id="confirmMsg" style="font-size:14px;color:var(--text-muted);margin-bottom:20px;">This cannot be undone.</p>
+    <div style="display:flex;gap:10px;">
+      <button class="save-btn" style="background:var(--gray-light);color:var(--text);border:1px solid var(--border-strong);" onclick="document.getElementById('confirmOverlay').classList.remove('open')">Cancel</button>
+      <button class="save-btn" style="background:#c0392b;" id="confirmOk">Delete</button>
+    </div>
+  </div>
+</div>
+
 <!-- Leave Sheet -->
 <div class="overlay" id="leaveOverlay">
   <div class="sheet">
@@ -439,16 +452,11 @@ function loadState() {
     }
   } catch(e) {}
   return {
-    startDate: new Date(2025,8,1),
+    startDate: new Date(2025,9,1),
     accrualRate: 1.17,
-    balanceOverride: null,
-    balanceOverrideMonth: null,
-    entries: [
-      {date:new Date(2025,11,1),type:'earned',days:4,note:''},
-      {date:new Date(2026,0,1),type:'earned',days:1,note:''},
-      {date:new Date(2026,1,1),type:'sick',days:1,note:'Sick leave with husband'},
-      {date:new Date(2026,2,1),type:'earned',days:1,note:''},
-    ],
+    balanceOverride: 2.68,
+    balanceOverrideMonth: new Date(TODAY),
+    entries: [],
     simUsed: {},
     selectedMonth: new Date(TODAY),
   };
@@ -562,52 +570,103 @@ function renderStrip() {
 
 function renderLog() {
   const container = document.getElementById('logEntries');
-  if (!state.entries.length) {
+  const rows = [];
+  let bal = 0;
+  const months = buildMonths();
+
+  for (const m of months) {
+    if (mk(m) > mk(TODAY)) break;
+    const mkey = mk(m);
+    const isOverride = state.balanceOverride !== null && state.balanceOverrideMonth && mkey === mk(state.balanceOverrideMonth);
+
+    if (isOverride) {
+      bal = state.balanceOverride;
+      rows.push({ kind: 'override', date: new Date(m), bal: +(bal.toFixed(2)) });
+    } else {
+      bal = +((bal + state.accrualRate).toFixed(2));
+      rows.push({ kind: 'accrual', date: new Date(m), amount: state.accrualRate, bal: +(bal.toFixed(2)) });
+    }
+
+    const monthEntries = state.entries
+      .filter(e => mk(e.date) === mkey)
+      .sort((a,b) => a.date - b.date);
+    for (const e of monthEntries) {
+      if (e.type === 'earned') bal = +((bal - e.days).toFixed(2));
+      bal = Math.max(0, +(bal.toFixed(2)));
+      rows.push({ kind: 'leave', entry: e, bal, entryIdx: state.entries.indexOf(e) });
+    }
+  }
+
+  rows.reverse();
+
+  if (!rows.length) {
     container.innerHTML = '<div class="log-empty">No entries yet. Tap + to record leave.</div>';
     return;
   }
-  const sorted = [...state.entries].sort((a,b) => b.date - a.date);
-  const balMap = {};
-  const asc = [...state.entries].sort((a,b) => a.date - b.date);
-  let bal = 0;
-  for (const m of buildMonths()) {
-    if (state.balanceOverride !== null && state.balanceOverrideMonth && mk(m) === mk(state.balanceOverrideMonth)) {
-      bal = state.balanceOverride;
-    } else {
-      bal = +((bal + state.accrualRate).toFixed(2));
-    }
-    for (const e of asc) {
-      if (mk(e.date) === mk(m)) {
-        if (e.type === 'earned') bal = +((bal - e.days).toFixed(2));
-        balMap[e.date.getTime()] = Math.max(0, +(bal.toFixed(2)));
-      }
-    }
-  }
+
   container.innerHTML = '';
-  sorted.forEach((e, idx) => {
-    const isE = e.type === 'earned';
-    const chg = isE ? `−${e.days}` : `${e.days}`;
-    const cls = isE ? 'used' : 'sick';
-    const ba = balMap[e.date.getTime()];
+  for (const row of rows) {
     const div = document.createElement('div'); div.className = 'log-entry';
-    div.innerHTML = `
-      <div style="flex:1">
-        <div class="log-date">${e.date.toLocaleString('default',{month:'short',year:'numeric'})}</div>
-        <div class="log-desc">${isE ? 'Earned leave taken' : 'Sick leave'}${e.note ? ' · <span style="color:var(--text-hint);font-size:13px">'+e.note+'</span>' : ''}</div>
-      </div>
-      <div class="log-right">
-        <div class="log-chg ${cls}">${chg} day${e.days!==1?'s':''}</div>
-        ${ba!==undefined ? `<div class="log-bal">bal ${ba.toFixed(2)}</div>` : ''}
-      </div>
-      <button class="del-btn" title="Delete" onclick="deleteEntry(${state.entries.indexOf(e)})">×</button>`;
+
+    if (row.kind === 'accrual') {
+      div.innerHTML =
+        '<div style="flex:1">' +
+          '<div class="log-date">' + row.date.toLocaleString('default',{month:'short',year:'numeric'}) + '</div>' +
+          '<div class="log-desc" style="color:var(--text-muted)">Monthly accrual</div>' +
+        '</div>' +
+        '<div class="log-right">' +
+          '<div class="log-chg accrual">+' + row.amount.toFixed(2) + ' days</div>' +
+          '<div class="log-bal">bal ' + row.bal.toFixed(2) + '</div>' +
+        '</div>';
+
+    } else if (row.kind === 'override') {
+      div.innerHTML =
+        '<div style="flex:1">' +
+          '<div class="log-date">' + row.date.toLocaleString('default',{month:'short',year:'numeric'}) + '</div>' +
+          '<div class="log-desc" style="color:var(--text-muted)">Balance set</div>' +
+        '</div>' +
+        '<div class="log-right">' +
+          '<div class="log-chg accrual">' + row.bal.toFixed(2) + ' days</div>' +
+          '<div class="log-bal">opening</div>' +
+        '</div>';
+
+    } else {
+      const e = row.entry;
+      const isE = e.type === 'earned';
+      const cls = isE ? 'used' : 'sick';
+      const chg = isE ? '−' + e.days : '' + e.days;
+      const noteHtml = e.note ? ' · <span style="color:var(--text-hint);font-size:13px">' + e.note + '</span>' : '';
+      div.innerHTML =
+        '<div style="flex:1">' +
+          '<div class="log-date">' + e.date.toLocaleString('default',{month:'short',year:'numeric'}) + '</div>' +
+          '<div class="log-desc">' + (isE ? 'Earned leave taken' : 'Sick leave') + noteHtml + '</div>' +
+        '</div>' +
+        '<div class="log-right">' +
+          '<div class="log-chg ' + cls + '">' + chg + ' day' + (e.days!==1?'s':'') + '</div>' +
+          '<div class="log-bal">bal ' + row.bal.toFixed(2) + '</div>' +
+        '</div>' +
+        '<button class="del-btn" title="Delete" onclick="deleteEntry(' + row.entryIdx + ')">×</button>';
+    }
     container.appendChild(div);
-  });
+  }
 }
 
 function deleteEntry(idx) {
   if (idx < 0) return;
-  state.entries.splice(idx, 1);
-  saveState(); renderAll();
+  showConfirm('Delete this entry?', 'This cannot be undone.', () => {
+    state.entries.splice(idx, 1);
+    saveState(); renderAll();
+  });
+}
+
+function showConfirm(title, msg, onConfirm) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmOverlay').classList.add('open');
+  document.getElementById('confirmOk').onclick = () => {
+    document.getElementById('confirmOverlay').classList.remove('open');
+    onConfirm();
+  };
 }
 
 function renderAll() { renderBalance(); renderStrip(); renderLog(); }
@@ -621,6 +680,7 @@ document.getElementById('fabBtn').onclick = () => {
 };
 document.getElementById('leaveOverlay').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); };
 document.getElementById('menuOverlay').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); };
+document.getElementById('confirmOverlay').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); };
 
 function selType(t) {
   leaveType = t;
